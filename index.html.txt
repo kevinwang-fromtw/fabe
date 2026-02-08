@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FABE 銷售法則生成器 - Kevin Wang</title>
+    <!-- Tailwind CSS for Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- html2canvas for Image Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Roboto', 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Custom Scrollbar for Textareas */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+
+        .paper-shadow {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Tooltip for copy action */
+        .tooltip {
+            position: relative;
+            display: inline-block;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 140px;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 150%;
+            left: 50%;
+            margin-left: -75px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.8rem;
+        }
+        .tooltip .tooltiptext::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #555 transparent transparent transparent;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center py-8 px-4 text-gray-800">
+
+    <!-- Header & Controls -->
+    <div class="w-full max-w-5xl mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <h1 class="text-3xl font-bold text-slate-800 tracking-tight" id="app-title">
+            <i class="fa-solid fa-briefcase text-blue-600 mr-2"></i>FABE 銷售法則生成器
+        </h1>
+        
+        <div class="flex gap-3">
+            <!-- Language Switcher -->
+            <select id="lang-select" class="bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                <option value="zh">繁體中文</option>
+                <option value="en">English</option>
+            </select>
+
+            <!-- Clear Button -->
+            <button onclick="clearTable()" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2 px-4 rounded-lg transition duration-200 flex items-center gap-2">
+                <i class="fa-solid fa-trash-can"></i> <span id="btn-clear">清空內容</span>
+            </button>
+
+            <!-- Export Dropdown -->
+            <div class="relative group">
+                <button class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-6 rounded-lg shadow-md transition duration-200 flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> <span id="btn-export">匯出表格</span>
+                </button>
+                <div class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg hidden group-hover:block z-50 border border-gray-100 overflow-hidden">
+                    <a href="#" onclick="exportToImage()" class="block px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+                        <i class="fa-regular fa-image text-purple-500"></i> <span id="opt-png">下載為 PNG 圖片</span>
+                    </a>
+                    <a href="#" onclick="exportToWord()" class="block px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2">
+                        <i class="fa-regular fa-file-word text-blue-500"></i> <span id="opt-word">下載為 Word 文件</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Area (To be Captured) -->
+    <div id="capture-area" class="w-full max-w-5xl bg-white rounded-xl paper-shadow p-8 mb-8 border-t-4 border-blue-600">
+        
+        <!-- Product Name Input -->
+        <div class="mb-6">
+            <label for="product-name" class="block text-sm font-medium text-gray-500 mb-1" id="label-product">產品/服務名稱</label>
+            <input type="text" id="product-name" class="w-full text-xl font-bold border-b-2 border-gray-200 focus:border-blue-500 outline-none py-2 transition-colors placeholder-gray-300" placeholder="請輸入產品名稱...">
+        </div>
+
+        <!-- The Table -->
+        <div class="overflow-hidden rounded-lg border border-gray-200">
+            <table class="w-full border-collapse bg-white text-left text-sm text-gray-500">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th scope="col" class="px-6 py-4 font-bold text-gray-900 border-b border-r border-gray-200 w-1/4 text-lg bg-blue-50">
+                            Features<br><span class="text-sm font-normal text-blue-600" id="th-f">特點 (F)</span>
+                        </th>
+                        <th scope="col" class="px-6 py-4 font-bold text-gray-900 border-b border-r border-gray-200 w-1/4 text-lg bg-green-50">
+                            Advantages<br><span class="text-sm font-normal text-green-600" id="th-a">優點 (A)</span>
+                        </th>
+                        <th scope="col" class="px-6 py-4 font-bold text-gray-900 border-b border-r border-gray-200 w-1/4 text-lg bg-orange-50">
+                            Benefits<br><span class="text-sm font-normal text-orange-600" id="th-b">利益 (B)</span>
+                        </th>
+                        <th scope="col" class="px-6 py-4 font-bold text-gray-900 border-b border-gray-200 w-1/4 text-lg bg-purple-50">
+                            Evidence<br><span class="text-sm font-normal text-purple-600" id="th-e">證據 (E)</span>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 border-t border-gray-100">
+                    <!-- Row 1 -->
+                    <tr>
+                        <td class="p-0 border-r border-gray-200 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-blue-50/30 transition-colors" placeholder="產品的核心特質、規格或成分..." id="ph-f"></textarea>
+                        </td>
+                        <td class="p-0 border-r border-gray-200 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-green-50/30 transition-colors" placeholder="這些特點能發揮什麼功能或優勢..." id="ph-a"></textarea>
+                        </td>
+                        <td class="p-0 border-r border-gray-200 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-orange-50/30 transition-colors" placeholder="對客戶具體的價值、好處是什麼..." id="ph-b"></textarea>
+                        </td>
+                        <td class="p-0 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-purple-50/30 transition-colors" placeholder="有什麼數據、案例或證書可以證明..." id="ph-e"></textarea>
+                        </td>
+                    </tr>
+                     <!-- Row 2 -->
+                     <tr>
+                        <td class="p-0 border-r border-gray-200 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-blue-50/30 transition-colors"></textarea>
+                        </td>
+                        <td class="p-0 border-r border-gray-200 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-green-50/30 transition-colors"></textarea>
+                        </td>
+                        <td class="p-0 border-r border-gray-200 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-orange-50/30 transition-colors"></textarea>
+                        </td>
+                        <td class="p-0 h-40 align-top">
+                            <textarea class="w-full h-full p-4 outline-none resize-none text-gray-700 text-base leading-relaxed bg-transparent focus:bg-purple-50/30 transition-colors"></textarea>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Explanations -->
+        <div class="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-sm text-gray-600 bg-gray-50 p-6 rounded-lg border border-gray-100">
+            <div>
+                <strong class="text-blue-700 block mb-1">F - Features (特點)</strong>
+                <p id="desc-f">產品本身的客觀屬性。例如：成分、材質、產地、規格。</p>
+            </div>
+            <div>
+                <strong class="text-green-700 block mb-1">A - Advantages (優點)</strong>
+                <p id="desc-a">特點所帶來的功能或優勢。比起競品，它強在哪裡？</p>
+            </div>
+            <div>
+                <strong class="text-orange-700 block mb-1">B - Benefits (利益)</strong>
+                <p id="desc-b">這對客戶有什麼具體好處？解決了什麼痛苦？滿足了什麼需求？</p>
+            </div>
+            <div>
+                <strong class="text-purple-700 block mb-1">E - Evidence (證據)</strong>
+                <p id="desc-e">證明上述內容是真的。例如：檢驗報告、客戶見證、銷售數據。</p>
+            </div>
+        </div>
+
+        <!-- Footer / Contact CTA -->
+        <div class="mt-8 pt-6 border-t border-gray-200 text-center">
+            <p class="text-gray-700 font-medium mb-4" id="footer-cta">需要更深入的企業輔導或銷售培訓？歡迎與我聯繫：</p>
+            
+            <div class="flex flex-wrap justify-center items-center gap-6">
+                <!-- Email -->
+                <a href="mailto:kevinwang@zgogo.tw" class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-full hover:bg-gray-50 hover:text-blue-600 transition shadow-sm group text-decoration-none">
+                    <i class="fa-solid fa-envelope text-gray-400 group-hover:text-blue-600"></i>
+                    <span class="text-sm font-medium">Email</span>
+                </a>
+
+                <!-- Line -->
+                <!-- Assuming standard Line ID link format -->
+                <a href="https://line.me/ti/p/~kevinwang0516" target="_blank" class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-full hover:bg-[#00B900] hover:text-white transition shadow-sm group text-decoration-none">
+                    <i class="fa-brands fa-line text-[#00B900] group-hover:text-white text-lg"></i>
+                    <span class="text-sm font-medium">Line</span>
+                </a>
+
+                <!-- FB -->
+                <a href="https://www.facebook.com/harvey.wang.779" target="_blank" class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-full hover:bg-[#1877F2] hover:text-white transition shadow-sm group text-decoration-none">
+                    <i class="fa-brands fa-facebook text-[#1877F2] group-hover:text-white"></i>
+                    <span class="text-sm font-medium">Facebook</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sticky Bottom Bar for Share -->
+    <div class="fixed bottom-6 right-6 z-50">
+        <div class="tooltip">
+            <button onclick="copyLink()" class="bg-gray-800 text-white rounded-full p-4 shadow-lg hover:bg-gray-700 hover:scale-105 transition transform flex items-center justify-center w-14 h-14">
+                <i class="fa-solid fa-share-nodes text-xl"></i>
+            </button>
+            <span class="tooltiptext" id="share-tooltip">複製工具連結分享</span>
+        </div>
+    </div>
+
+    <script>
+        // --- Translations ---
+        const translations = {
+            zh: {
+                appTitle: '<i class="fa-solid fa-briefcase text-blue-600 mr-2"></i>FABE 銷售法則生成器',
+                btnClear: '清空內容',
+                btnExport: '匯出表格',
+                optPng: '下載為 PNG 圖片',
+                optWord: '下載為 Word 文件',
+                labelProduct: '產品/服務名稱',
+                phProduct: '請輸入產品名稱...',
+                thF: '特點 (F)',
+                thA: '優點 (A)',
+                thB: '利益 (B)',
+                thE: '證據 (E)',
+                descF: '產品本身的客觀屬性。例如：成分、材質、產地、規格。',
+                descA: '特點所帶來的功能或優勢。比起競品，它強在哪裡？',
+                descB: '這對客戶有什麼具體好處？解決了什麼痛苦？滿足了什麼需求？',
+                descE: '證明上述內容是真的。例如：檢驗報告、客戶見證、銷售數據。',
+                phRow1F: '產品的核心特質、規格或成分...',
+                phRow1A: '這些特點能發揮什麼功能或優勢...',
+                phRow1B: '對客戶具體的價值、好處是什麼...',
+                phRow1E: '有什麼數據、案例或證書可以證明...',
+                footerCta: '需要更深入的企業輔導或銷售培訓？歡迎與我聯繫：',
+                shareTooltip: '複製工具連結分享',
+                shareSuccess: '已複製連結！'
+            },
+            en: {
+                appTitle: '<i class="fa-solid fa-briefcase text-blue-600 mr-2"></i>FABE Sales Model Generator',
+                btnClear: 'Clear All',
+                btnExport: 'Export',
+                optPng: 'Download as PNG',
+                optWord: 'Download as Word',
+                labelProduct: 'Product / Service Name',
+                phProduct: 'Enter product name...',
+                thF: 'Features',
+                thA: 'Advantages',
+                thB: 'Benefits',
+                thE: 'Evidence',
+                descF: 'Objective attributes. E.g., ingredients, materials, origin, specs.',
+                descA: 'Functions or advantages derived from features. Why is it better?',
+                descB: 'What value does it bring to the client? What pain does it solve?',
+                descE: 'Proof. E.g., reports, testimonials, sales data.',
+                phRow1F: 'Core features, specs, or components...',
+                phRow1A: 'What function or advantage does this feature provide...',
+                phRow1B: 'What is the specific value/benefit to the customer...',
+                phRow1E: 'Data, cases, or certificates to prove this...',
+                footerCta: 'Need in-depth corporate coaching or sales training? Contact me:',
+                shareTooltip: 'Copy Link to Share',
+                shareSuccess: 'Link Copied!'
+            }
+        };
+
+        const langSelect = document.getElementById('lang-select');
+        let currentLang = 'zh';
+
+        // --- Language Logic ---
+        langSelect.addEventListener('change', (e) => {
+            currentLang = e.target.value;
+            updateLanguage(currentLang);
+        });
+
+        function updateLanguage(lang) {
+            const t = translations[lang];
+            
+            document.getElementById('app-title').innerHTML = t.appTitle;
+            document.getElementById('btn-clear').innerText = t.btnClear;
+            document.getElementById('btn-export').innerText = t.btnExport;
+            document.getElementById('opt-png').innerText = t.optPng;
+            document.getElementById('opt-word').innerText = t.optWord;
+            document.getElementById('label-product').innerText = t.labelProduct;
+            document.getElementById('product-name').placeholder = t.phProduct;
+            
+            document.getElementById('th-f').innerText = t.thF;
+            document.getElementById('th-a').innerText = t.thA;
+            document.getElementById('th-b').innerText = t.thB;
+            document.getElementById('th-e').innerText = t.thE;
+
+            document.getElementById('ph-f').placeholder = t.phRow1F;
+            document.getElementById('ph-a').placeholder = t.phRow1A;
+            document.getElementById('ph-b').placeholder = t.phRow1B;
+            document.getElementById('ph-e').placeholder = t.phRow1E;
+
+            document.getElementById('desc-f').innerText = t.descF;
+            document.getElementById('desc-a').innerText = t.descA;
+            document.getElementById('desc-b').innerText = t.descB;
+            document.getElementById('desc-e').innerText = t.descE;
+
+            document.getElementById('footer-cta').innerText = t.footerCta;
+            document.getElementById('share-tooltip').innerText = t.shareTooltip;
+        }
+
+
+        // --- Clear Function ---
+        function clearTable() {
+            if(confirm(currentLang === 'zh' ? '確定要清空所有內容嗎？' : 'Are you sure you want to clear all content?')) {
+                document.getElementById('product-name').value = '';
+                const textareas = document.querySelectorAll('textarea');
+                textareas.forEach(ta => ta.value = '');
+            }
+        }
+
+        // --- Copy Link Function ---
+        function copyLink() {
+            const url = window.location.href;
+            navigator.clipboard.writeText(url).then(() => {
+                const tooltip = document.getElementById('share-tooltip');
+                const originalText = tooltip.innerText;
+                tooltip.innerText = translations[currentLang].shareSuccess;
+                tooltip.style.visibility = 'visible';
+                tooltip.style.opacity = '1';
+                
+                setTimeout(() => {
+                    tooltip.innerText = originalText;
+                    // Reset tooltip style to css hover defaults logic (handled by removing inline styles or just let css hover take over)
+                    tooltip.style.visibility = '';
+                    tooltip.style.opacity = '';
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy: ', err);
+            });
+        }
+
+        // --- Export to PNG ---
+        function exportToImage() {
+            const captureArea = document.getElementById('capture-area');
+            const productName = document.getElementById('product-name').value || 'FABE_Analysis';
+            
+            // Temporary styling tweak for screenshot to ensure textareas show full content
+            const textareas = captureArea.querySelectorAll('textarea');
+            const originalStyles = [];
+            
+            textareas.forEach((ta, index) => {
+                originalStyles.push(ta.style.height);
+                ta.style.height = (ta.scrollHeight + 10) + 'px'; // Expand to fit text
+            });
+
+            html2canvas(captureArea, {
+                scale: 2, // Higher resolution
+                useCORS: true,
+                backgroundColor: '#ffffff'
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `${productName}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+
+                // Revert styles
+                textareas.forEach((ta, index) => {
+                    ta.style.height = originalStyles[index];
+                });
+            });
+        }
+
+        // --- Export to Word ---
+        function exportToWord() {
+            const productName = document.getElementById('product-name').value || 'FABE_Analysis';
+            
+            // Build HTML content for Word
+            // We need to extract values from textareas because value attribute doesn't update in DOM HTML
+            const textareas = document.querySelectorAll('textarea');
+            let rowsHtml = '';
+            
+            // Assuming 2 rows of 4 columns based on the HTML structure
+            // We will iterate through the TRs in tbody
+            const tbody = document.querySelector('tbody');
+            const trs = tbody.querySelectorAll('tr');
+
+            trs.forEach(tr => {
+                rowsHtml += '<tr>';
+                const tds = tr.querySelectorAll('td');
+                tds.forEach(td => {
+                    const textarea = td.querySelector('textarea');
+                    const val = textarea ? textarea.value.replace(/\n/g, '<br>') : '';
+                    rowsHtml += `<td style="border:1px solid #000; padding: 10px; vertical-align: top;">${val}</td>`;
+                });
+                rowsHtml += '</tr>';
+            });
+
+            const htmlContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>Export HTML to Word Document with JavaScript</title>
+                <style>
+                    body { font-family: 'Arial', sans-serif; }
+                    table { border-collapse: collapse; width: 100%; }
+                    th { background-color: #f0f0f0; border: 1px solid #000; padding: 10px; text-align: left; }
+                </style>
+                </head>
+                <body>
+                    <h1>FABE Analysis: ${productName}</h1>
+                    <br>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="background-color: #eff6ff; color: #1d4ed8;">Features (特點)</th>
+                                <th style="background-color: #f0fdf4; color: #15803d;">Advantages (優點)</th>
+                                <th style="background-color: #fff7ed; color: #c2410c;">Benefits (利益)</th>
+                                <th style="background-color: #faf5ff; color: #7e22ce;">Evidence (證據)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                    <br><br>
+                    <div style="font-size: 10pt; color: #666; border-top: 1px solid #ccc; padding-top: 10px;">
+                        <p><strong>F (Features):</strong> ${translations[currentLang].descF}</p>
+                        <p><strong>A (Advantages):</strong> ${translations[currentLang].descA}</p>
+                        <p><strong>B (Benefits):</strong> ${translations[currentLang].descB}</p>
+                        <p><strong>E (Evidence):</strong> ${translations[currentLang].descE}</p>
+                    </div>
+                    <br>
+                    <p style="text-align: center; color: #888;">Consultant: Kevin Wang | Email: kevinwang@zgogo.tw</p>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', htmlContent], {
+                type: 'application/msword'
+            });
+            
+            // Create download link
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `${productName}.doc`; // .doc is often more compatible for simple HTML wrapper than .docx without libraries
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
